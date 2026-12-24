@@ -23,7 +23,9 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     COOKIE_SECURE: bool = False
     COOKIE_SAMESITE: str = "lax"
+    FRONTEND_URL: str = ""
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ORIGIN_REGEX: str = r"^https://[a-zA-Z0-9-]+\.vercel\.app$"
 
     # Rate Limiting
     AUTH_RATE_LIMIT_MAX_ATTEMPTS: int = 10
@@ -51,7 +53,23 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> List[str]:
-        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        origins = [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        if self.FRONTEND_URL.strip():
+            frontend = self.FRONTEND_URL.strip().rstrip("/")
+            if frontend not in origins:
+                origins.append(frontend)
+        return origins
+
+    @property
+    def effective_cookie_secure(self) -> bool:
+        return True if self.APP_ENV.lower() == "production" else self.COOKIE_SECURE
+
+    @property
+    def effective_cookie_samesite(self) -> str:
+        samesite = self.COOKIE_SAMESITE.strip().lower()
+        if self.APP_ENV.lower() == "production" and samesite == "lax":
+            return "none"
+        return samesite
 
     @property
     def max_upload_bytes(self) -> int:

@@ -33,7 +33,7 @@ export const authApi = {
 }
 
 export const usersApi = {
-  me: () => apiClient.get<{ user: User }>('/api/users/me'),
+  me: () => apiClient.get<{ user: User; csrf_token?: string | null }>('/api/users/me'),
   updateMe: (data: Record<string, unknown>) => apiClient.patch<{ user: User }>('/api/users/me', data),
   changePassword: (current_password: string, new_password: string) =>
     apiClient.post('/api/users/change-password', { current_password, new_password }),

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { formatINR, formatPercent } from '../src/utils/format'
+import { normalizeApiBaseUrl } from '../src/api/client'
 import { LoginPage, RegisterPage } from '../src/pages/AuthPages'
 
 vi.mock('../src/components/three/Vault3DCanvas', () => ({
@@ -13,6 +14,13 @@ describe('VaultSense Frontend Utilities & Auth UI', () => {
     expect(formatINR(75000)).toContain('75,000')
     expect(formatINR(75000)).toContain('₹')
     expect(formatPercent(24.56)).toBe('24.6%')
+  })
+
+  it('normalizes VITE_API_BASE_URL without double slashes or duplicate /api prefix', () => {
+    expect(normalizeApiBaseUrl('https://vaultsense-api.onrender.com/')).toBe('https://vaultsense-api.onrender.com')
+    expect(normalizeApiBaseUrl('https://vaultsense-api.onrender.com/api/')).toBe('https://vaultsense-api.onrender.com')
+    expect(normalizeApiBaseUrl('http://localhost:8000')).toBe('http://localhost:8000')
+    expect(normalizeApiBaseUrl(undefined)).toBe('')
   })
 
   it('renders login page with email and password fields', () => {

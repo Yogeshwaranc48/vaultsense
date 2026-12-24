@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import jwt
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.security import mask_sensitive_numbers
 from tests.conftest import register_and_login
 
@@ -127,3 +127,35 @@ def test_account_number_masking_and_data_export_delete(client):
     dele = client.delete("/api/users/me", headers={"X-CSRF-Token": csrf})
     assert dele.status_code == 200
     assert client.get("/api/users/me").status_code == 401
+
+
+def test_vercel_cors_preflight_production_cookies_and_me_csrf(client):
+    # Verify CORS preflight for Vercel deployment origins
+    preflight = client.options(
+        "/api/auth/register",
+        headers={
+            "Origin": "https://vaultsense-frontend.vercel.app",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Content-Type, X-CSRF-Token",
+        },
+    )
+    assert preflight.status_code == 200
+    assert preflight.headers.get("access-control-allow-origin") == "https://vaultsense-frontend.vercel.app"
+    assert preflight.headers.get("access-control-allow-credentials") == "true"
+
+    # Verify /api/users/me returns csrf_token for cross-origin reload restoration
+    reg = register_and_login(client, "cors_csrf@vaultsense.in", "CorsCsrf123", "Cors Tester")
+    me_resp = client.get("/api/users/me")
+    assert me_resp.status_code == 200
+    assert me_resp.json()["csrf_token"] == reg["csrf_token"]
+
+    # Verify production defaults automatically enforce Secure + SameSite=None cookies & normalize origins
+    prod_settings = Settings(
+        APP_ENV="production",
+        FRONTEND_URL="https://vaultsense-custom.example.com/",
+        CORS_ORIGINS="http://localhost:5173/",
+    )
+    assert prod_settings.effective_cookie_secure is True
+    assert prod_settings.effective_cookie_samesite == "none"
+    assert "https://vaultsense-custom.example.com" in prod_settings.cors_origin_list
+    assert "http://localhost:5173" in prod_settings.cors_origin_list

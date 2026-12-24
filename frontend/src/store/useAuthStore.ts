@@ -36,6 +36,9 @@ export const useAuthStore = create<AuthState>((set) => ({
   initSession: async () => {
     try {
       const res = await usersApi.me()
+      if (res.data?.csrf_token) {
+        setCsrfToken(res.data.csrf_token)
+      }
       set({ user: res.data.user, initialized: true })
       return
     } catch {

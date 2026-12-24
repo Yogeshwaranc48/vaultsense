@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Cookie, Depends, Response
 from pymongo.database import Database
 
+from app.core.config import get_settings
 from app.core.database import get_database
 from app.core.dependencies import get_current_user_id
 from app.models.schemas import ChangePasswordRequest, ProfileUpdateRequest
@@ -11,10 +12,14 @@ router = APIRouter(prefix="/api/users", tags=["Users"])
 
 @router.get("/me")
 def get_me(
+    vs_csrf_token: str | None = Cookie(default=None),
     user_id: str = Depends(get_current_user_id),
     db: Database = Depends(get_database),
 ):
-    return {"user": UserService(db).get_current_user_details(user_id)}
+    return {
+        "user": UserService(db).get_current_user_details(user_id),
+        "csrf_token": vs_csrf_token,
+    }
 
 
 @router.patch("/me")
@@ -54,7 +59,10 @@ def delete_account(
     db: Database = Depends(get_database),
 ):
     UserService(db).delete_user_account(user_id)
-    response.delete_cookie("vs_access_token", path="/")
-    response.delete_cookie("vs_refresh_token", path="/api/auth")
-    response.delete_cookie("vs_csrf_token", path="/")
+    settings = get_settings()
+    samesite = settings.effective_cookie_samesite
+    secure = settings.effective_cookie_secure
+    response.delete_cookie("vs_access_token", path="/", secure=secure, samesite=samesite)
+    response.delete_cookie("vs_refresh_token", path="/api/auth", secure=secure, samesite=samesite)
+    response.delete_cookie("vs_csrf_token", path="/", secure=secure, samesite=samesite)
     return {"message": "Account and all isolated financial records deleted permanently."}

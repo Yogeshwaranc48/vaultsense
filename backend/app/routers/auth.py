@@ -19,8 +19,8 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: str, csrf_token: str) -> None:
     settings = get_settings()
-    samesite = settings.COOKIE_SAMESITE
-    secure = settings.COOKIE_SECURE
+    samesite = settings.effective_cookie_samesite
+    secure = settings.effective_cookie_secure
     response.set_cookie(
         key="vs_access_token",
         value=access_token,
@@ -51,9 +51,12 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str,
 
 
 def _clear_auth_cookies(response: Response) -> None:
-    response.delete_cookie("vs_access_token", path="/")
-    response.delete_cookie("vs_refresh_token", path="/api/auth")
-    response.delete_cookie("vs_csrf_token", path="/")
+    settings = get_settings()
+    samesite = settings.effective_cookie_samesite
+    secure = settings.effective_cookie_secure
+    response.delete_cookie("vs_access_token", path="/", secure=secure, samesite=samesite)
+    response.delete_cookie("vs_refresh_token", path="/api/auth", secure=secure, samesite=samesite)
+    response.delete_cookie("vs_csrf_token", path="/", secure=secure, samesite=samesite)
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
